@@ -16,6 +16,43 @@ Helps an LLM write Muslim/Arabic names so English TTS says them correctly.
 - `skill/pronounce-names/SKILL.md`: instructions for an LLM agent.
 - `samples/`: the 30 generated WAVs.
 
+## Usage example
+
+Suggest character names:
+
+```
+$ python3 skill/pronounce-names/suggest.py -g f -n 3 --seed 1
+Khadija (f)  say: kha-DEE-jah
+Safiya (f)  say: sah-FEE-yah
+Sara (f)  say: SAH-rah
+```
+
+Rewrite a script for your TTS engine (`story.txt`: `Hamza told Eshaal that Amir and Hafsa were late.`):
+
+```
+$ python3 skill/pronounce-names/render.py kokoro < story.txt
+[Hamza](/hæmzɑ/) told [Eshaal](/iːʃːɑːl/) that [Amir](/ɑːˈmiːɹ/) and [Hafsa](/hæfsɑ/) were late.
+
+$ python3 skill/pronounce-names/render.py ssml < story.txt
+<phoneme alphabet="ipa" ph="hæmzɑ">Hamza</phoneme> told <phoneme alphabet="ipa" ph="iːʃːɑːl">Eshaal</phoneme> ...
+
+$ python3 skill/pronounce-names/render.py respell < story.txt
+HAM-za told eee-SHH-aal that ah-MEER and HAF-sa were late.
+```
+
+The `kokoro` output uses the Misaki `[word](/phonemes/)` syntax. The samples in this repo were made differently and that path is the one actually tested: pass the IPA straight to `kokoro-onnx`:
+
+```python
+import json, soundfile as sf
+from kokoro_onnx import Kokoro
+k = Kokoro("kokoro-v1.0.onnx", "voices-v1.0.bin")
+ipa = json.load(open("skill/pronounce-names/lexicon.json"))["Hamza"]["ipa"]
+audio, sr = k.create(ipa, voice="am_adam", lang="en-us", is_phonemes=True)
+sf.write("Hamza.wav", audio, sr)
+```
+
+Use with an LLM: copy `skill/pronounce-names/` into `~/.claude/skills/`, then ask it to write a story or narration script. It picks names from the lexicon (or suggests them with `suggest.py`), adds any new name with a flagged IPA guess, and runs `render.py` for your engine.
+
 ## Lessons from tuning on Kokoro
 
 - A leading stress mark (`ˈ`) on a one-word input starting with a vowel or `h` made Kokoro add a vowel before the name ("Ahamza"). Dropping the stress mark fixed it (`hæmzɑ`, `zuːnɑ`).
